@@ -1,0 +1,4 @@
+logs/
+apps/
+.DS_Store
+TESTS.md
