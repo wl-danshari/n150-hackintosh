@@ -61,9 +61,9 @@ say "# idle  $(date '+%F %T')  uptime$(uptime | sed 's/.*up//;s/,.*//')  on and 
 run=$(ps -Axo comm | grep -oE "Claude\.app|Intel Power Gadget\.app|RAPLBar|dmiwatch|Google Chrome\.app|Microsoft Edge\.app|Safari\.app/Contents/MacOS|Visual Studio Code\.app|OneDrive\.app" | sort -u | tr '\n' ' ')
 [ -n "$run" ] && say "WARNING: still running: $run(quit these for a clean result)"
 say "$(system_profiler SPDisplaysDataType | grep -m1 "UI Looks" | sed 's/^ *//')"
-kl=$(kextstat 2>/dev/null | grep -c TCSSIdle); bt=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+),.*/\1/')
+kl=$(ioreg -lw0 -r -n TXHC -d 3 | grep -c '"UsbRTD3Supported" = Yes'); bt=$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+),.*/\1/')
 off=$(pmset -g log | grep 'Display is turned off' | awk -v b="$(date -r "$bt" '+%Y-%m-%d %H:%M:%S')" '$1" "$2 > b' | wc -l | tr -d ' ')
-say "TCSSIdle: $([ "$kl" -gt 0 ] && echo loaded || echo not loaded)   display turned off since boot: $off times"
+say "TCSSIdle: $([ "$kl" -gt 0 ] && echo active || echo not active)   display turned off since boot: $off times"
 echo "hands off now"; sleep 15
 T0=$(date "+%Y-%m-%d %H:%M:%S"); dmi "DMI (on)"
 for ((i=1; i<=N; i++)); do window "display ON" "$SO"; done
