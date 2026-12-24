@@ -60,7 +60,7 @@ Only some of these were measured on their own; the power results are in [power](
 ### Left at stock
 | Setting | Value | Note |
 |---|---|---|
-| TCSS (Type-C subsystem) | enabled | D3 Cold and D3 Hot on, TC C-state limit 10, TC Cold Power Saving Factor off. Needed for USB 3; its idle power is handled by [TCSSIdle](4-power.md#tcssidle). |
+| TCSS (Type-C subsystem) | enabled | D3 Cold and D3 Hot on, TC C-state limit 10, TC Cold Power Saving Factor off. Needed for USB 3; its idle power is handled by [TCSSIdle](https://github.com/wl-danshari/TCSSIdle), which probably needs D3 Cold on (not tested without). |
 | SA GV | disabled | Enabling it lets the memory clock drop from 4800 to 2000 MT/s at idle, but idle power was the same either way. |
 | PCIe L1 substates, I226-V root ports | disabled | **Must stay off**, see below. |
 | CD clock | maximum | A lower display clock saved nothing measurable at idle. |

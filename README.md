@@ -11,15 +11,15 @@ The **Intel N150** (Twin Lake / Alder Lake-N) is one of the most energy-efficien
 
 | Package power at idle | macOS (this build) | Linux (same machine) |
 |---|---|---|
-| Display on | **0.34 W**, PC8 ~82 % | 0.43 W, PC8 ~74 % |
-| Display off, best | **0.19 W**, PC8 ~95 % | 0.16 W, PC8 ~98 % |
-| Display off, average | **0.31 W**, PC8 ~92 % | 0.16 W, PC8 ~98 % |
+| Display on | **0.36 W**, PC8 ~81 % | 0.43 W, PC8 ~74 % |
+| Display off, best | **0.19 W**, PC8 ~94 % | 0.16 W, PC8 ~98 % |
+| Display off, average | **0.33 W**, PC8 ~91 % | 0.16 W, PC8 ~98 % |
 
 PC8 is the deepest package idle state either system reaches (PC10 is 0 % on both). CPU package power from RAPL, on a Dell U2419H at 60 Hz without the wireless keyboard's receiver. On Linux, the Wi-Fi card's latency request is ignored; otherwise the card keeps it at 0.85 W with the display on. See [power](docs/4-power.md) for how each step got there.
 
 Open issues, most important first:
- 1. with the display off, Linux still uses ~0.15 W less on average; see [power](docs/4-power.md#remaining-gap).
- 2. about half of that gap is the lock screen rebuilding its shaders every minute. An optional permission change (`tools/shadercache.sh fix`) brings the average down to 0.24 W, but it has a security trade-off and it isn't known how a real Mac behaves here, so this build leaves macOS as it is. See [power](docs/4-power.md#once-a-minute-lock-screen-work-display-off).
+ 1. with the display off, Linux still uses ~0.17 W less on average; see [power](docs/4-power.md#remaining-gap).
+ 2. a little under half of that gap is the lock screen rebuilding its shaders every minute. An optional permission change (`tools/shadercache.sh fix`) brings the average down to 0.24 W, but it has a security trade-off and it isn't known how a real Mac behaves here, so this build leaves macOS as it is. See [power](docs/4-power.md#once-a-minute-lock-screen-work-display-off).
  3. after some fresh boots (3 of 8), the package stays in PC6 and uses ~0.3 W more until the display sleeps once. The cause is unknown; it is a different state from the busy chipset link below; see [power](docs/4-power.md#package-held-in-pc6).
 
 Watching (seen before, not happening now):

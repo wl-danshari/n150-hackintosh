@@ -39,12 +39,14 @@ SSDTs in [`efi/ACPI/`](../efi/ACPI/) (`.aml` as loaded, `.dsl` decompiled):
 | SSDT-USBX | USB power properties |
 | SSDT-SBUS-MCHC | SMBus and memory controller devices |
 | SSDT-GPRW | Stops instant wake from USB/LAN wake events (pairs with the GPRW rename below) |
+| SSDT-TCSSIdle | Lets the Type-C subsystem idle (pairs with the two TXHC renames below). Source and explanation: [TCSSIdle](https://github.com/wl-danshari/TCSSIdle). Made for this board's BIOS: on another one, check it first or disable it together with its renames |
 
 
-DSDT patches (`ACPI > Patch`):
+ACPI patches (`ACPI > Patch`):
 | Patch | Why |
 |---|---|
-| `GPRW` → `XPRW` | So SSDT-GPRW's replacement `GPRW` is used |
+| `GPRW` → `XPRW` (DSDT) | So SSDT-GPRW's replacement `GPRW` is used |
+| TXHC `_PS0` → `XPS0` and `_PS3` → `XPS3` (SSDT) | So SSDT-TCSSIdle's versions are used; they call the originals |
 
 
 ## Kexts
@@ -61,21 +63,19 @@ Loaded third-party kexts (from `kextstat`, 9 Dec 2026):
 | BlueToolFixup | 2.7.2 | Bluetooth on recent macOS |
 | NVMeFix | 1.1.3 | NVMe power management |
 | RestrictEvents | 1.1.6 | Misc. fixes |
-| TCSSIdle | 1.6 | Type-C subsystem idle; see [power](4-power.md#tcssidle). Not published yet: if you use this `config.plist`, disable its entry in `Kernel > Add`. |
 | USBMap | — | Codeless port map, in [`efi/Kexts/`](../efi/Kexts/) |
 | VoltageShift | 1.24 | Measuring only (MSR reads); not needed for daily use |
 
-USB ports are mapped with the codeless `USBMap.kext`; see [hardware](1-hardware.md#usb-map). Load order in `Kernel > Add`: Lilu, VirtualSMC, AMFIAnchor, AMFIAnchorInjector, WhateverXe, SimpleBCM, AirportBrcmFixup (+ AirPortBrcm4360_Injector), BlueToolFixup, USBMap, TCSSIdle, NVMeFix, SMCProcessor, SMCSuperIO, VoltageShift, RestrictEvents.
+USB ports are mapped with the codeless `USBMap.kext`; see [hardware](1-hardware.md#usb-map). Load order in `Kernel > Add`: Lilu, VirtualSMC, AMFIAnchor, AMFIAnchorInjector, WhateverXe, SimpleBCM, AirportBrcmFixup (+ AirPortBrcm4360_Injector), BlueToolFixup, USBMap, NVMeFix, SMCProcessor, SMCSuperIO, VoltageShift, RestrictEvents.
 
 ## Boot-args
 ```
--allow3d -disablegfxfirmware -wex-s3-hpd-arm tccoldauto=1
+-allow3d -disablegfxfirmware -wex-s3-hpd-arm
 ```
 | Arg | For |
 |---|---|
 | `-allow3d -disablegfxfirmware` | Required by WhateverXe |
 | `-wex-s3-hpd-arm` | WhateverXe patch 1: HDMI after S3 wake |
-| `tccoldauto=1` | TCSSIdle: TC-cold cycle after boot and each wake |
 
 Debugging only: `-v debug=0x100 keepsyms=1`.
 

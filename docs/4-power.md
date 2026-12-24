@@ -36,7 +36,7 @@ Each stage adds one thing to the one before. "Fresh install" means macOS with th
 | 1a. Fresh install, [stuck in PC3](#busy-chipset-link-07-w) (busy chipset link) | 1.80 W\*, PC3 ~62 %, PC8 0 % | clears once the display sleeps | clears once the display sleeps |
 | 1b. Fresh install, [stuck in PC6](#package-held-in-pc6) | 1.10 W, PC6 ~59 %, PC8 ~6 % | clears once the display sleeps | clears once the display sleeps |
 | 2. Fresh install, not stuck | 0.83 W, PC8 ~81 % | 0.67 W, PC8 ~94 % | 0.77 W, PC8 ~91 % |
-| **3. With [TCSSIdle](#tcssidle)** (`tccoldauto=1`), this build | **0.34 W**, PC8 ~82 % | **0.19 W**, PC8 ~95 % | **0.31 W**, PC8 ~92 % |
+| **3. With [TCSSIdle](#tcssidle)**, this build | **0.36 W**, PC8 ~81 % | **0.19 W**, PC8 ~94 % | **0.33 W**, PC8 ~91 % |
 | 4. With the [shader cache fix](#once-a-minute-lock-screen-work-display-off) too (opt-in, not used here) | 0.34 W, PC8 ~82 % | 0.19 W, PC8 ~94 % | 0.24 W, PC8 ~92 % |
 | *For comparison:* Linux Mint 22.3, kernel 7.0, Wi-Fi port's latency request ignored | 0.43 W, PC8 ~74 % | 0.16 W, PC8 ~98 % | 0.16 W, PC8 ~98 % |
 
@@ -50,11 +50,11 @@ TCSSIdle prevents neither: both have also been seen with it on (1.18 W in PC3, 0
 
 **Stage 2 to 3:** TCSSIdle saves about **0.5 W** with the display on or off. PC8 is the same without it, so PC8 alone doesn't show this problem.
 
-**Stage 3 to 4:** the shader cache fix saves ~0.07 W on average, only with the display off.
+**Stage 3 to 4:** the shader cache fix saves ~0.07 W on average, only with the display off. Stage 4 was measured on 21 Dec with an earlier version of TCSSIdle, which averaged 0.31 W without the fix.
 
-**Against Linux:** with the display on, macOS now uses less (0.34 W against 0.43 W). With the display off, Linux is still ahead, see [Remaining gap](#remaining-gap). Neither system has ever been seen in PC10.
+**Against Linux:** with the display on, macOS now uses less (0.36 W against 0.43 W). With the display off, Linux is still ahead, see [Remaining gap](#remaining-gap). Neither system has ever been seen in PC10.
 
-**How these were measured:** on 21 and 22 Dec 2026 (except 1a) with a Dell U2419H at 60 Hz, macOS with `tools/idle-power.sh` and Linux with `turbostat`. No wireless receivers on Linux; on macOS the mouse's was left in for some runs. Stage 1a is the average of two 30 s windows on 6 Dec, with VoltageShift; its idle-state shares come from `powermetrics`. Stages 1b and 2 are two runs in the same boot, before and after the display had slept once. Stage 3 is one run. Stage 4 is three runs that agree.
+**How these were measured:** on 21 to 24 Dec 2026 (except 1a) with a Dell U2419H at 60 Hz, macOS with `tools/idle-power.sh` and Linux with `turbostat`. No wireless receivers on Linux; on macOS the mouse's was left in for some runs. Stage 1a is the average of two 30 s windows on 6 Dec, with VoltageShift; its idle-state shares come from `powermetrics`. Stages 1b and 2 are two runs in the same boot, before and after the display had slept once. Stage 3 is the average of two runs on 24 Dec. Stage 4 is three runs that agree.
 
 ## Findings
 All of these are about macOS.
@@ -68,32 +68,18 @@ All of these are about macOS.
 | **C** | **Pending investigation** | | |
 | | [Package held in PC6](#package-held-in-pc6) | ~0.3 W until the display sleeps once | Seen on 3 of 8 fresh boots, cause unknown |
 | | [Busy chipset link](#busy-chipset-link-07-w), package held in PC3 | ~0.7 W until the display sleeps once | Not seen since the monitor was changed, cause unknown |
-| | [Remaining gap to Linux](#remaining-gap) | ~0.15 W on average, display off; the lock screen shaders are about half of it | Missing display firmware suspected |
+| | [Remaining gap to Linux](#remaining-gap) | ~0.17 W on average, display off; the lock screen shaders are a little under half of it | Missing display firmware suspected |
 
 ## A. Identified, with a fix
 
 ### TCSSIdle
-A small kext written for this build, installed and in daily use. It resets the Type-C subsystem (TCSS) once after every cold boot, warm boot and wake, because the firmware leaves it in a state that can't idle. It isn't published yet.
+**Problem:** the Type-C subsystem (TCSS) never idled under macOS, costing ~0.5 W, even with nothing plugged into it.
 
-**Problem:** the Type-C subsystem (TCSS) never idled under macOS, costing ~0.5 W, even though nothing was plugged into it.
+**How it was found:** by comparing with Linux, which powers down PCI devices that nobody is using; the Type-C USB controller was among them ([full list](#unused-devices-linux-vs-macos)). Disabling TCSS in BIOS gave the same saving, but also turns off USB 3 on the front ports.
 
-**How it was found:** by comparing with Linux, which powers down PCI devices that nobody is using; the Type-C controller was among them ([full list](#unused-devices-linux-vs-macos)). Disabling TCSS in BIOS then gave an instant saving on macOS at active idle. TCSSIdle keeps TCSS enabled (so its USB 3 lanes still work) and gets the same saving.
+**Fix:** one ACPI patch and two renames, with Apple's own USB driver and no kext. It switches the subsystem off and on once after startup and after each wake, while no USB 3 device is plugged in. USB 3 keeps working.
 
-**Cause:** after boot and after every S3 resume, the firmware leaves the TCSS xHCI (8086:464E) with status bits pending (USBSTS `0x18`: event interrupt + port change detected). Nothing in macOS clears that state, so the subsystem can't idle. Clearing just the status bits doesn't help.
-
-**Fix:** TCSSIdle runs **one cycle through TC-cold**, 30 s after boot and 30 s after each wake:
-1. Halt the controller and save its state (xHCI Controller Save State).
-2. Put it in D3hot (`_PS3`, PMCSR), then call the BIOS method `\_SB.PC00.TCOF`, which sets `TD3C` (bit 15 at IOM register 0x40) to request TC-cold.
-3. After 1 s: `TCON`, D0, `_PS0`, restore state, run again.
-
-Afterwards the controller runs normally and the subsystem idles on its own until the next S3 resume. Hotplug is fine: a full-speed 5 Gbps transfer and unplug on a TCSS port did not bring the extra power back.
-
-Boot-arg `tccoldauto=1` enables it. Status: `sysctl debug.tccold_status`.
-
-**Across sleep:**
-- Before system sleep, restart or shutdown, TCSSIdle makes sure the controller is out of TC-cold, so Apple's USB driver never meets a powered-off controller.
-- Tested overnight with maintenance wakes: no problems.
-- Open: a maintenance wake lasts ~45 s, so for most of it the 30 s delay hasn't passed yet. During those wakes the package stayed in PC2/PC3 at ~1.1 W for about half the window, then went back to C6/C8. A shorter delay on wake is worth testing.
+How it works, known limits, how to install it and what to check on another board: **[TCSSIdle](https://github.com/wl-danshari/TCSSIdle)**.
 
 #### Unused devices: Linux vs macOS
 Linux powers down PCI devices that nobody is using, on its own. Its system information tool shows them greyed out. State at idle on 14 Dec 2026:
@@ -154,7 +140,7 @@ The clearest case is a cold boot on 22 Dec 2026, measured twice without restarti
 
 - **It doesn't go away by waiting:** all six windows of the first run were the same, over three minutes.
 - **Only the display-on state is affected.** With the display off, the best window was 0.67 W in both runs.
-- **TCSSIdle isn't the cause:** it happened on 2 of 4 boots without it and 1 of 4 with it. That is too few to say whether TCSSIdle makes it rarer.
+- **TCSSIdle isn't the cause:** it happened on 2 of 4 boots without it and 1 of 4 with an earlier version of it. That is too few to say whether TCSSIdle makes it rarer.
 - **A noisy USB receiver may help trigger it, but doesn't keep it going.** On 22 Dec the wireless keyboard's receiver was plugged in at boot; it was out during both runs, and the package stayed in PC6 until the display slept. On 20 Dec a display sleep cleared it with both receivers still in, and two other boots with both in were fine.
 - **It happens after cold boots and after restarts.** A similar reading also came up once later in a boot, with apps running.
 
@@ -206,7 +192,7 @@ Next: while macOS is stuck, check whether LTR is on in the card there and switch
 **Tracking it:** `tools/dmiwatch-agent.sh install` runs `tools/dmiwatch.sh` at every login. It samples every 60 s and, when the link becomes busy, saves the break causes, top CPU users and the last 3 minutes of the system log, to find what starts it.
 
 ### Remaining gap
-With the display off, macOS averages 0.31 W (0.24 W with the optional shader cache fix) and Linux 0.16 W; at best macOS reaches 0.19 W. Both spend over 90 % of the time in PC8. Linux loads Intel's display firmware (DMC), which lets the display engine enter its DC5 power state; WhateverXe doesn't load DMC. That is the likely reason, not proven yet.
+With the display off, macOS averages 0.33 W (0.24 W with the optional shader cache fix) and Linux 0.16 W; at best macOS reaches 0.19 W. Both spend over 90 % of the time in PC8. Linux loads Intel's display firmware (DMC), which lets the display engine enter its DC5 power state; WhateverXe doesn't load DMC. That is the likely reason, not proven yet.
 
 ## Wi-Fi card blocks deep idle (Linux)
 **Problem:** with the BCM94360NG fitted, Linux never reaches PC8 and uses ~0.43 W more with the display on. Before the card was fitted it did reach PC8.

@@ -1,6 +1,6 @@
 # 3. Patches
 
-Two upstream projects needed changes for this system. Both are open source; build them yourself. The kext written for this build, TCSSIdle, is about idle power and is described in [power](4-power.md#tcssidle).
+Two upstream projects needed changes for this system. Both are open source; build them yourself. The ACPI patch written for this build, [TCSSIdle](https://github.com/wl-danshari/TCSSIdle), is about idle power; see [power](4-power.md#tcssidle).
 
 ## Lilu
 Lilu did not recognise the Twin Lake / Alder Lake-N CPU model (0xBE), so it could not assign a CPU generation. Plugins that depend on it, such as **VirtualSMC's SMCProcessor** (CPU temperature, power and frequency readings), had nothing to work with.
